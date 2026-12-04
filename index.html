@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuantium Centinell · Inventario criptográfico</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1525;--panel:#17243a;--line:#415471;--accent:#82ead8;--ink:#edf3ff;--muted:#b9c8df}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main{width:min(1200px,92%);margin:auto}header{padding:36px 0 14px}nav{display:flex;flex-wrap:wrap;gap:18px}a{color:var(--accent)}
+h1{font-size:clamp(2.8rem,8vw,5rem);letter-spacing:-.065em;margin:8px 0 0}h2{margin-top:0}p{color:var(--muted)}
+main{display:grid;gap:22px;padding:16px 0 58px}.panel,.metric{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.metrics,.controls{display:flex;flex-wrap:wrap;gap:12px}.metric{flex:1;min-width:175px}.metric strong{display:block;color:var(--accent);font-size:2rem}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}label{display:grid;gap:4px}input,select,button{font:inherit;color:inherit;background:#101c2d;border:1px solid var(--line);padding:9px;border-radius:7px;max-width:100%}
+button{cursor:pointer;background:var(--accent);color:#122731;font-weight:650}button:disabled{opacity:.6;cursor:default}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--line)}th{color:var(--accent)}td{overflow-wrap:anywhere}.tag{white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+<nav aria-label="Navegación"><b>Beacon of the Eagle LLC</b><a href="#inventory">Inventario</a><a href="#migration">Migración</a><a href="#training">Laboratorio DFIR</a></nav>
+<h1>Cuantium Centinell</h1>
+<p>Inventario criptográfico y preparación para la migración poscuántica</p>
+</header>
+<main>
+<div class="metrics" aria-label="Indicadores">
+<div class="metric"><strong id="total">0</strong>Activos registrados</div>
+<div class="metric"><strong id="priority">0</strong>Para revisión prioritaria</div>
+<div class="metric"><strong id="validated">0</strong>Validados por el operador</div>
+</div>
+<section class="panel" id="inventory">
+<h2>Inventario criptográfico</h2>
+<form id="asset-form">
+<label>Activo<input name="asset" required maxlength="160"></label>
+<label>Algoritmo declarado<input name="algorithm" required maxlength="160" placeholder="RSA-2048"></label>
+<label>Responsable<input name="owner" required maxlength="160"></label>
+<label>Retención<select name="retention"><option>Corta</option><option>Prolongada</option></select></label>
+<button>Agregar activo</button>
+</form>
+<p id="message" role="status">Datos sintéticos de ejemplo. Puedes agregar tus propios activos.</p>
+<div class="controls">
+<label>Filtrar activos<input id="filter" type="search"></label>
+<button id="export" type="button">Exportar JSON</button>
+<button id="load" type="button" disabled>Cargar de SQLite</button>
+<button id="save" type="button" disabled>Guardar en SQLite</button>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>Activo</th><th>Algoritmo</th><th>Responsable</th><th>Retención</th><th>Revisión</th><th>Estado</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+</section>
+<section class="panel" id="migration">
+<h2>Cola de migración</h2>
+<p>La revisión prioritaria identifica registros con retención prolongada que declaran RSA, DH o criptografía de curva elíptica. La clasificación usa el inventario declarado y el operador actualiza el estado.</p>
+<ol id="queue"></ol>
+</section>
+<section class="panel" id="training">
+<h2>QC-001 · The Trust Downgrade</h2>
+<p>Laboratorio defensivo de análisis forense con evidencia sintética sobre un cambio de política criptográfica.</p>
+<a href="https://github.com/Centinell2025/Cuantium-Centinell/tree/main/sherlock-lite">Abrir el ejercicio y su documentación</a>
+</section>
+</main>
+<script>
+const statuses = ["Pendiente", "En evaluación", "Piloto", "Validado"];
+const byId = id => document.getElementById(id);
+const sample = [
+  {asset:"Pasarela de pagos",algorithm:"RSA-2048",owner:"Infraestructura",retention:"Prolongada",status:"Pendiente"},
+  {asset:"Portal de operaciones",algorithm:"ECDHE",owner:"Plataformas",retention:"Corta",status:"En evaluación"},
+  {asset:"Almacén de registros",algorithm:"AES-256",owner:"Datos",retention:"Prolongada",status:"Piloto"}
+];
+let rows = sample.map(row => ({...row}));
+let version = null;
+let loaded = false;
+const message = text => { byId("message").textContent = text; };
+function priority(row) {
+  return row.retention === "Prolongada" &&
+    /\b(?:RSA|ECDH(?:E)?|ECDSA|X25519|X448|DH(?:E)?)(?=\b|[0-9])/i.test(row.algorithm);
+}
+function cell(tr, value) {
+  const td = tr.insertCell();
+  td.textContent = value;
+  return td;
+}
+function render() {
+  const query = byId("filter").value.trim().toLowerCase();
+  const list = document.createDocumentFragment();
+  const queue = document.createDocumentFragment();
+  for (const row of rows) {
+    if (priority(row) && row.status !== "Validado") {
+      const li = document.createElement("li");
+      li.textContent = row.asset + " · " + row.algorithm + " · " + row.owner;
+      queue.append(li);
+    }
+    if (!Object.values(row).some(value => value.toLowerCase().includes(query))) continue;
+    const tr = document.createElement("tr");
+    for (const value of [row.asset,row.algorithm,row.owner,row.retention,priority(row) ? "Prioritaria" : "Estándar"]) cell(tr,value);
+    const select = document.createElement("select");
+    select.setAttribute("aria-label","Estado de " + row.asset);
+    for (const status of statuses) select.add(new Option(status,status));
+    select.value = row.status;
+    select.onchange = () => { row.status = select.value; render(); };
+    tr.insertCell().append(select);
+    list.append(tr);
+  }
+  byId("rows").replaceChildren(list);
+  byId("queue").replaceChildren(queue);
+  if (!byId("queue").childElementCount) {
+    const li = document.createElement("li");
+    li.textContent = "Sin revisiones prioritarias pendientes.";
+    byId("queue").append(li);
+  }
+  byId("total").textContent = rows.length;
+  byId("priority").textContent = rows.filter(row => priority(row) && row.status !== "Validado").length;
+  byId("validated").textContent = rows.filter(row => row.status === "Validado").length;
+}
+byId("asset-form").onsubmit = event => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  for (const key of Object.keys(data)) data[key] = data[key].trim();
+  if (Object.values(data).some(value => !value)) return message("Completa todos los campos.");
+  if (rows.length >= 5000) return message("El inventario admite hasta 5.000 activos.");
+  rows.push({...data,status:"Pendiente"});
+  event.currentTarget.reset();
+  byId("filter").value = "";
+  render();
+  message("Activo registrado en esta sesión.");
+};
+byId("filter").oninput = render;
+byId("export").onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "cuantium-inventario.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+async function read(apply) {
+  const response = await fetch("api/inventory");
+  if (!response.ok) throw new Error("SQLite no está disponible.");
+  const data = await response.json();
+  version = data.version;
+  loaded = apply || version === 0;
+  if (apply && version > 0) { rows = data.rows; render(); }
+  message(version === 0 ? "SQLite conectado. Aún no hay inventario guardado." :
+    "SQLite · revisión " + version + (loaded ? "" : " · carga el inventario guardado antes de editarlo."));
+}
+async function run(action) {
+  byId("save").disabled = true;
+  byId("load").disabled = true;
+  try { await action(); } catch (error) { message(error.message); }
+  byId("save").disabled = !loaded;
+  byId("load").disabled = version === null;
+}
+byId("load").onclick = () => {
+  if (confirm("¿Cargar el inventario de SQLite y reemplazar los datos visibles?")) run(() => read(true));
+};
+byId("save").onclick = () => run(async () => {
+  const response = await fetch("api/inventory", {method:"PUT", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({version,rows})});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  version = result.version;
+  message("Inventario guardado · revisión " + version);
+});
+render();
+if (["localhost","127.0.0.1"].includes(location.hostname)) run(() => read(false));
+</script>
+</body>
+</html>

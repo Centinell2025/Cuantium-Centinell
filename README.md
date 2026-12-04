@@ -11,6 +11,12 @@ Cuantium Centinell is an original cybersecurity research and training project fr
 
 > **Project status:** runnable educational prototype and Sherlock candidate. Not a production encryption product, not cryptographically certified, not an HTB-approved Sherlock, and not independently rated Hard.
 
+## Cuantium dashboard
+
+Open the [GitHub Pages dashboard](https://centinell2025.github.io/Cuantium-Centinell/) to explore the synthetic inventory, add assets, follow migration review status and export the working inventory as JSON. The priority queue is based on declared algorithm and retention. It is a review aid and performs no network discovery or cryptographic validation.
+
+For persistent local storage, run `python dashboard_server.py --db /path/to/cuantium.sqlite3` using Python 3.10 or later and open http://127.0.0.1:8080. Use **Cargar de SQLite** or **Guardar en SQLite** to sync the working inventory. Choose a database path outside the repository for working data. The local service uses revision checks to reject stale writes. GitHub Pages runs the dashboard in session mode.
+
 ## Recommended HTB Sherlock submission: **QC-001 LITE**
 
 **For a single paid Sherlock, submit the [lightweight edition](sherlock-lite/README.md), not the full Cuantium research package.** It contains 16 forensic questions, 12 bounded synthetic evidence files, a SHA-256 inventory and no extensive enterprise R&D. [Download the dedicated lightweight student release](https://github.com/Centinell2025/Cuantium-Centinell/releases/tag/qc001-trust-downgrade-lite-v1) (ZIP password: `hackthebox`).

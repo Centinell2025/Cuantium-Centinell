@@ -13,6 +13,42 @@ main{display:grid;gap:22px;padding:16px 0 58px}.panel,.metric{background:var(--p
 .metrics,.controls{display:flex;flex-wrap:wrap;gap:12px}.metric{flex:1;min-width:175px}.metric strong{display:block;color:var(--accent);font-size:2rem}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}label{display:grid;gap:4px}input,select,button{font:inherit;color:inherit;background:#101c2d;border:1px solid var(--line);padding:9px;border-radius:7px;max-width:100%}
 button{cursor:pointer;background:var(--accent);color:#122731;font-weight:650}button:disabled{opacity:.6;cursor:default}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--line)}th{color:var(--accent)}td{overflow-wrap:anywhere}.tag{white-space:nowrap}
+
+:root {
+  color-scheme: light;
+  --bg: #edf7f2;
+  --panel: #ffffff;
+  --line: #bdd6c8;
+  --accent: #12654b;
+  --ink: #142e25;
+  --muted: #435f54;
+}
+body { background: radial-gradient(ellipse at top right, #c7ebd8, transparent 42rem), var(--bg); }
+header { padding-top: 28px; }
+header > p { font-size: clamp(1rem, 2vw, 1.2rem); margin-bottom: 20px; }
+nav { align-items: center; gap: 8px 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+nav b { margin-right: auto; }
+nav a { padding: 6px 9px; border-radius: 8px; font-weight: 650; text-underline-offset: 3px; }
+nav a:hover { background: #d9efe2; }
+.panel, .metric { padding: clamp(16px, 3vw, 26px); box-shadow: 0 8px 22px #164a3210; }
+.metric { background: #f8fffa; border-top: 3px solid #459977; min-width: min(175px, 100%); }
+.metric strong { font-variant-numeric: tabular-nums; }
+.controls { align-items: end; padding-bottom: 14px; }
+input, select, button { background: #f7fcf9; min-height: 44px; }
+button { background: var(--accent); color: white; }
+button:not(:disabled):hover { background: #0d503b; }
+:focus-visible { outline: 3px solid #247a5d; outline-offset: 3px; }
+.scroll { border: 1px solid var(--line); border-radius: 10px; }
+table { min-width: 690px; }
+thead { background: #e5f4eb; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #f0f9f4; }
+#queue { padding-left: 1.5em; }
+#queue li { padding: 6px 0; }
+@media (max-width: 520px) {
+  nav b { flex-basis: 100%; }
+  .controls label { flex-basis: 100%; }
+}
 </style>
 </head>
 <body>
@@ -43,7 +79,7 @@ button{cursor:pointer;background:var(--accent);color:#122731;font-weight:650}but
 <button id="load" type="button" disabled>Cargar de SQLite</button>
 <button id="save" type="button" disabled>Guardar en SQLite</button>
 </div>
-<div class="scroll"><table>
+<div class="scroll" role="region" aria-label="Tabla de activos" tabindex="0"><table>
 <thead><tr><th>Activo</th><th>Algoritmo</th><th>Responsable</th><th>Retención</th><th>Revisión</th><th>Estado</th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
@@ -91,15 +127,26 @@ function render() {
       queue.append(li);
     }
     if (!Object.values(row).some(value => value.toLowerCase().includes(query))) continue;
+    const visibleIndex = list.childElementCount;
     const tr = document.createElement("tr");
     for (const value of [row.asset,row.algorithm,row.owner,row.retention,priority(row) ? "Prioritaria" : "Estándar"]) cell(tr,value);
     const select = document.createElement("select");
     select.setAttribute("aria-label","Estado de " + row.asset);
     for (const status of statuses) select.add(new Option(status,status));
     select.value = row.status;
-    select.onchange = () => { row.status = select.value; render(); };
+    select.onchange = () => {
+      row.status = select.value;
+      render();
+      const updatedControl = byId("rows").rows[visibleIndex]?.querySelector("select");
+      (byId("filter").value.trim() ? byId("filter") : updatedControl)?.focus();
+    };
     tr.insertCell().append(select);
     list.append(tr);
+  }
+  if (!list.childElementCount) {
+    const empty = cell(document.createElement("tr"), "No hay activos que coincidan con el filtro.");
+    empty.colSpan = 6;
+    list.append(empty.parentElement);
   }
   byId("rows").replaceChildren(list);
   byId("queue").replaceChildren(queue);
